@@ -59,6 +59,13 @@ class ButlerBetIntegrity(unittest.TestCase):
         cls.html = open(INDEX, encoding="utf-8").read()
         cls.now = dt.datetime.now(dt.timezone.utc)
 
+    def _find(self, pattern: str) -> str:
+        """Return first capture group, failing the test cleanly when absent."""
+        m = re.search(pattern, self.html)
+        self.assertIsNotNone(m, f"pattern not found: {pattern}")
+        assert m is not None  # narrows for type checkers
+        return m.group(1)
+
     # ---------- markup ----------
     def test_markup_balanced(self):
         b = _Balance()
@@ -77,30 +84,25 @@ class ButlerBetIntegrity(unittest.TestCase):
 
     # ---------- dates ----------
     def test_last_checked_present(self):
-        m = re.search(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})', self.html)
-        self.assertIsNotNone(m, "Last checked date missing")
-        self.checked = m.group(1)
+        self._find(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})')
 
     def test_last_updated_present(self):
-        m = re.search(r'Last updated\s*([A-Za-z]+ \d{1,2}, \d{4})', self.html)
-        self.assertIsNotNone(m, "Last updated date missing")
-        self.updated = m.group(1)
+        self._find(r'Last updated\s*([A-Za-z]+ \d{1,2}, \d{4})')
 
     def test_answer_div_present(self):
-        m = re.search(r'<div class="answer"([^>]*)>([^<]*)<', self.html)
-        self.assertIsNotNone(m, "answer div missing")
-        self.assertIn(m.group(2).strip(), {"No", "Yes", "No.", "Yes."})
+        answer = self._find(r'<div class="answer"[^>]*>([^<]*)<').strip()
+        self.assertIn(answer, {"No", "Yes", "No.", "Yes."})
 
     def test_dates_agree(self):
-        m1 = re.search(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})', self.html)
-        m2 = re.search(r'Last updated\s*([A-Za-z]+ \d{1,2}, \d{4})', self.html)
-        self.assertEqual(m1.group(1), m2.group(1), "header and footer dates differ")
+        checked = self._find(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})')
+        updated = self._find(r'Last updated\s*([A-Za-z]+ \d{1,2}, \d{4})')
+        self.assertEqual(checked, updated, "header and footer dates differ")
 
     def test_checked_date_is_today(self):
-        m = re.search(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})', self.html)
+        checked = self._find(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})')
         utc = self.now.strftime("%B %d, %Y")
         et = self.now.astimezone(ZoneInfo("America/New_York")).strftime("%B %d, %Y")
-        self.assertIn(m.group(1), {utc, et}, f"page shows {m.group(1)}; today is {utc} / {et}")
+        self.assertIn(checked, {utc, et}, f"page shows {checked}; today is {utc} / {et}")
 
     # ---------- timestamp ledger ----------
     def test_timestamp_file(self):
@@ -111,7 +113,7 @@ class ButlerBetIntegrity(unittest.TestCase):
         ts = dt.datetime.fromisoformat(data["last_update"].replace("Z", "+00:00"))
         age = (self.now - ts).total_seconds()
         self.assertLess(age, 3600, f"timestamp is {int(age)}s old")
-        page = re.search(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})', self.html).group(1)
+        page = self._find(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})')
         self.assertEqual(data["formatted"].replace(" 0", " "), page.replace(" 0", " "),
                          "timestamp date differs from page date")
 
