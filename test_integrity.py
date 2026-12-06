@@ -56,7 +56,8 @@ class _Balance(HTMLParser):
 class ButlerBetIntegrity(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.html = open(INDEX, encoding="utf-8").read()
+        with open(INDEX, encoding="utf-8") as fh:
+            cls.html = fh.read()
         cls.now = dt.datetime.now(dt.timezone.utc)
 
     def _find(self, pattern: str) -> str:
@@ -107,7 +108,8 @@ class ButlerBetIntegrity(unittest.TestCase):
     # ---------- timestamp ledger ----------
     def test_timestamp_file(self):
         self.assertTrue(os.path.exists(STAMP), "timestamp file absent")
-        data = json.load(open(STAMP))
+        with open(STAMP, encoding="utf-8") as fh:
+            data = json.load(fh)
         self.assertIn("last_update", data)
         self.assertIn("formatted", data)
         ts = dt.datetime.fromisoformat(data["last_update"].replace("Z", "+00:00"))
@@ -120,7 +122,8 @@ class ButlerBetIntegrity(unittest.TestCase):
     # ---------- run summary ----------
     def test_last_check_summary(self):
         self.assertTrue(os.path.exists(LAST_CHECK), "summary file absent")
-        text = open(LAST_CHECK, encoding="utf-8").read().strip()
+        with open(LAST_CHECK, encoding="utf-8") as fh:
+            text = fh.read().strip()
         self.assertGreater(len(text), 80, "summary too short")
         self.assertTrue(text[:4].isalpha(), "summary does not start with a date")
         self.assertIn("Answer", text, "summary states no verdict")
@@ -145,7 +148,8 @@ class ButlerBetIntegrity(unittest.TestCase):
         req = urllib.request.Request(LIVE_URL, headers={
             "Cache-Control": "no-cache", "User-Agent": "butler-bet-integrity"})
         served = urllib.request.urlopen(req, timeout=30).read()
-        local = open(INDEX, "rb").read()
+        with open(INDEX, "rb") as fh:
+            local = fh.read()
         digest = lambda b: hashlib.sha256(b).hexdigest()[:12]
         self.assertEqual(digest(served), digest(local),
                          f"live {digest(served)} != committed {digest(local)}")
