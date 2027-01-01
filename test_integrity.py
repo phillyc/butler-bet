@@ -101,9 +101,17 @@ class ButlerBetIntegrity(unittest.TestCase):
 
     def test_checked_date_is_today(self):
         checked = self._find(r'Last checked:\s*([A-Za-z]+ \d{1,2}, \d{4})')
-        utc = self.now.strftime("%B %d, %Y")
-        et = self.now.astimezone(ZoneInfo("America/New_York")).strftime("%B %d, %Y")
+        et_dt = self.now.astimezone(ZoneInfo("America/New_York"))
+        utc = f"{self.now:%B} {self.now.day}, {self.now:%Y}"
+        et = f"{et_dt:%B} {et_dt.day}, {et_dt:%Y}"
         self.assertIn(checked, {utc, et}, f"page shows {checked}; today is {utc} / {et}")
+
+    def test_verdict_declared(self):
+        self.assertIn("The deadline passed on January 1, 2027", self.html,
+                      "missing settled-deadline line")
+        self.assertIn("0 of 4 conditions met", self.html,
+                      "missing final scorecard line")
+        self.assertIn("Final Verdict", self.html, "missing verdict card")
 
     # ---------- timestamp ledger ----------
     def test_timestamp_file(self):
